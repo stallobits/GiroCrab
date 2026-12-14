@@ -875,7 +875,11 @@ private struct SidebarSelectionList<Content: View>: View {
             (Money.format(value, currency: currency) as NSString).size(withAttributes: [.font: amountFont]).width
         }
         let accountWidths = model.allAccounts.lazy.filter { !$0.isArchived }
-            .map { amountWidth($0.displayBalanceCents, currency: $0.currency) }
+            .map { account in
+                SidebarValueColumns.valueWidth(
+                    amountWidth: amountWidth(account.displayBalanceCents, currency: account.currency),
+                    count: Int(account.newCount), textScale: textScale)
+            }
         let overallWidths = AllAccountsTotal.totals(of: model.allAccounts)
             .map { amountWidth($0.cents, currency: $0.currency) }
         let groupWidths = model.userGroups.flatMap { group in
@@ -890,9 +894,9 @@ private struct SidebarSelectionList<Content: View>: View {
                     categoryWidth(node.children ?? []))
             }
         }
-        let amount = max(accountWidths.max() ?? 0, overallWidths.max() ?? 0, groupWidths.max() ?? 0,
+        let widestValue = max(accountWidths.max() ?? 0, overallWidths.max() ?? 0, groupWidths.max() ?? 0,
                          sectionWidths.max() ?? 0, model.categoriesCollapsed ? 0 : categoryWidth(model.categoryTree))
-        return SidebarValueColumns(sidebarWidth: sidebarWidth, amountWidth: ceil(amount), textScale: textScale)
+        return SidebarValueColumns(sidebarWidth: sidebarWidth, valueWidth: ceil(widestValue), textScale: textScale)
     }
     #endif
     @Environment(\.textScale) private var textScale
@@ -1000,20 +1004,27 @@ struct SidebarValueColumns: Equatable {
     static let countSpacing: CGFloat = 4
     let stacked: Bool
 
-    init(sidebarWidth: CGFloat, amountWidth: CGFloat, textScale: CGFloat) {
+    // Only account rows pair an amount with a count. Measure them together
+    // before comparing with the other rows, which have no badge (#3160).
+    static func valueWidth(amountWidth: CGFloat, count: Int, textScale: CGFloat) -> CGFloat {
+        guard let label = NewCountBadge.label(for: count) else { return amountWidth }
         let badgeFont = NSFont.monospacedDigitSystemFont(
             ofSize: Font.TextStyle.caption2.macSize(scale: textScale), weight: .semibold)
-        let widestBadge = ceil(("999+" as NSString).size(withAttributes: [.font: badgeFont]).width) + 10
+        let labelWidth = (label as NSString).size(withAttributes: [.font: badgeFont]).width
+        return amountWidth + countSpacing + ceil(labelWidth) + 2 * NewCountBadge.horizontalPadding
+    }
+
+    init(sidebarWidth: CGFloat, valueWidth: CGFloat, textScale: CGFloat) {
         // Leave room for list insets, disclosure, symbol and one level of
         // indentation, plus a readable name column at the current text size.
         let leadingSpace = 72 * textScale + SidebarIconColumn.titleInset(textScale: textScale)
         let minimumNameWidth = 128 * textScale
-        stacked = sidebarWidth < leadingSpace + minimumNameWidth + amountWidth + widestBadge + Self.spacing + Self.countSpacing
+        stacked = sidebarWidth < leadingSpace + minimumNameWidth + valueWidth + Self.spacing
     }
 }
 
 extension EnvironmentValues {
-    @Entry var sidebarValueColumns = SidebarValueColumns(sidebarWidth: 0, amountWidth: 0, textScale: 1)
+    @Entry var sidebarValueColumns = SidebarValueColumns(sidebarWidth: 0, valueWidth: 0, textScale: 1)
 }
 
 struct SidebarValueRow<Title: View, Amount: View, Count: View>: View {
@@ -1028,13 +1039,13 @@ struct SidebarValueRow<Title: View, Amount: View, Count: View>: View {
         let stacked = columns.stacked && hasAmount
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: SidebarValueColumns.spacing))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: SidebarValueColumns.spacing))
         layout {
             title
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Icons and disclosure buttons follow the name even when the value is stacked.
                 .alignmentGuide(.sidebarTitleCenter) { $0[VerticalAlignment.center] }
-            HStack(alignment: .firstTextBaseline, spacing: SidebarValueColumns.countSpacing) {
+            HStack(alignment: .center, spacing: SidebarValueColumns.countSpacing) {
                 amount
                 if hasCount {
                     count
@@ -1874,6 +1885,7 @@ private struct CategoriesHeader: View {
 
 /// Small bubble with the number of new bookings for an account.
 struct NewCountBadge: View {
+    static let horizontalPadding: CGFloat = 5
     let count: Int
     var onSelection = false
 
@@ -1888,7 +1900,7 @@ struct NewCountBadge: View {
             Text(verbatim: text)
                 .appFont(.caption2, weight: .semibold, monospacedDigit: true)
                 .foregroundStyle(onSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.accent))
-                .padding(.horizontal, 5)
+                .padding(.horizontal, Self.horizontalPadding)
                 .padding(.vertical, 1)
                 .background(Capsule().fill(Theme.accent.opacity(onSelection ? 0.35 : 0.18)))
                 .overlay(Capsule().strokeBorder(onSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.accent), lineWidth: 1))

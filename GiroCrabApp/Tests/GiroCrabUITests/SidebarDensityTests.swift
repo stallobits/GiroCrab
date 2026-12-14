@@ -59,16 +59,33 @@ final class SidebarDensityTests: XCTestCase {
 final class SidebarValueColumnsTests: XCTestCase {
     func testWidthRatherThanTextSizeDeterminesRowArrangement() {
         for scale: CGFloat in [1, 1.15, 1.3] {
-            XCTAssertTrue(SidebarValueColumns(sidebarWidth: 240 * scale, amountWidth: 95 * scale,
+            XCTAssertTrue(SidebarValueColumns(sidebarWidth: 240 * scale, valueWidth: 95 * scale,
                                               textScale: scale).stacked)
-            XCTAssertFalse(SidebarValueColumns(sidebarWidth: 480 * scale, amountWidth: 95 * scale,
+            XCTAssertFalse(SidebarValueColumns(sidebarWidth: 480 * scale, valueWidth: 95 * scale,
                                                textScale: scale).stacked)
         }
     }
 
-    func testWiderAmountsTriggerStackingAtSameWidth() {
-        XCTAssertFalse(SidebarValueColumns(sidebarWidth: 360, amountWidth: 80, textScale: 1).stacked)
-        XCTAssertTrue(SidebarValueColumns(sidebarWidth: 360, amountWidth: 140, textScale: 1).stacked)
+    func testWiderValuesTriggerStackingAtSameWidth() {
+        XCTAssertFalse(SidebarValueColumns(sidebarWidth: 360, valueWidth: 80, textScale: 1).stacked)
+        XCTAssertTrue(SidebarValueColumns(sidebarWidth: 360, valueWidth: 160, textScale: 1).stacked)
+    }
+
+    func testCompactSidebarFitsActualPairsAtLargestTextSize() {
+        func width(_ amount: CGFloat, _ count: Int) -> CGFloat {
+            SidebarValueColumns.valueWidth(amountWidth: amount, count: count, textScale: 1.3)
+        }
+        let total = width(130, 0)
+        XCTAssertEqual(total, 130)
+        let account = width(100, 2)
+        XCTAssertGreaterThan(account, 100)
+        XCTAssertLessThan(account, width(100, 99))
+        XCTAssertEqual(width(100, 1000), width(100, 10000))
+
+        let widest = max(total, account)
+        XCTAssertFalse(SidebarValueColumns(sidebarWidth: 405, valueWidth: widest, textScale: 1.3).stacked)
+        XCTAssertTrue(SidebarValueColumns(sidebarWidth: 390, valueWidth: widest, textScale: 1.3).stacked)
+        XCTAssertTrue(SidebarValueColumns(sidebarWidth: 405, valueWidth: width(100, 1000), textScale: 1.3).stacked)
     }
 }
 #endif
