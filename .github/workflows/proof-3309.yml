@@ -2,9 +2,8 @@ name: Freigabedialog 3309
 on:
   push:
     branches: [proof/3309-demo]
-    paths:
-      - '.github/workflows/proof-3309.yml'
-      - 'GiroCrabApp/**'
+    paths-ignore:
+      - 'demo-3309/**'
 permissions:
   contents: read
 jobs:
