@@ -2,7 +2,6 @@ name: macOS sidebar screenshots 3546
 on:
   push:
     branches: [proof/macos-3546-runner]
-    paths: [.github/workflows/sidebar-3546.yml]
 
 permissions:
   contents: read
