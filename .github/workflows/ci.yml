@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 50
     env:
       BASE_SHA: '27ccffda4c27f1f0de18ff23364fd36858b9ad69'
-      HEAD_SHA: '15df69d425eeab932242a153492187555611f336'
+      HEAD_SHA: '3d1d9708d59c1dde297453cd30b2250af8fbf1ef'
       GIROCRAB_HIDE_DEMO_BANNER: "1"
       GIROCRAB_NO_KEYCHAIN: "1"
     steps:
@@ -57,15 +57,15 @@ jobs:
               shift
               GIROCRAB_SCREENSHOT_NATIVE=1 .build/debug/GiroCrabMac --demo-seed --view alle \
                 --simulate-system-language de -AppleLanguages '(de)' -AppleLocale de_DE \
-                -sidebarDensity compact -sidebar.accountView byGroup \
+                -compactHeader YES -showStatistics NO -showBudgets NO -sidebarDensity compact -sidebar.accountView byGroup \
                 --window-width 1440 --window-height 900 "$@" --screenshot "$png"
               test -s "$png"
             }
-            capture hell --light -surfaceStyle tinted -headerStyle subdued --pick rewe
-            capture dunkel --dark -surfaceStyle tinted -headerStyle subdued --pick rewe
-            capture kompakt --light -surfaceStyle tinted -headerStyle subdued --pick rewe -bookingDensity compact
-            capture akzent --dark -surfaceStyle tinted -headerStyle accent --pick rewe
-            capture graphit --light -surfaceStyle neutral -headerStyle subdued --pick split --text-size larger
+            capture hell --light -surfaceStyle tinted -headerStyle subdued --pick edeka
+            capture dunkel --dark -surfaceStyle tinted -headerStyle subdued --pick edeka
+            capture kompakt --light -surfaceStyle tinted -headerStyle subdued --pick zalando -bookingDensity compact
+            capture akzent --dark -surfaceStyle tinted -headerStyle accent --pick edeka
+            capture graphit --light -surfaceStyle neutral -headerStyle subdued --pick edeka --text-size larger
             capture maskiert --light -surfaceStyle tinted -headerStyle subdued --pick rewe --redact
             cd ..
           done
