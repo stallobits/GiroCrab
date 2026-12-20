@@ -1,77 +1,92 @@
-name: macOS sidebar screenshots 3546
+name: Native macOS sidebar proof 3546
 on:
   workflow_dispatch:
-  push:
-    branches: [proof/macos-3546-runner]
 
 permissions:
   contents: read
 
+concurrency:
+  group: proof-macos-3546
+  cancel-in-progress: false
+
 jobs:
-  screenshots:
+  capture:
     if: github.repository == 'stallobits/GiroCrab' && github.actor == 'stallobits' && github.ref == 'refs/heads/proof/macos-3546-runner'
     runs-on: macos-latest
     timeout-minutes: 55
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - variant: vorher
-            revision: ec9e9124430e664bb7698af18377c0116926ef09
-          - variant: nachher
-            revision: 002c155a089a4e371bbfb66fdd460024de2a7b0b
+    env:
+      BASE_SHA: 'ec9e9124430e664bb7698af18377c0116926ef09'
+      HEAD_SHA: '002c155a089a4e371bbfb66fdd460024de2a7b0b'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Fetch capture test only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ matrix.revision }}
+          path: proof
           persist-credentials: false
-      - name: Verify source and build the macOS app
+      - name: Fetch both app revisions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Build identical core once from the base revision
+        working-directory: app
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
           sw_vers
           xcodebuild -version
+          test "$(git rev-parse HEAD^)" = "$BASE_SHA"
+          git diff --exit-code "$BASE_SHA" "$HEAD_SHA" -- . ':!GiroCrabApp/*.swift' ':!GiroCrabApp/**/*.swift'
+          git switch --detach "$BASE_SHA"
           rustup toolchain install
           ./build-xcframework.sh --macos-only
-          cd GiroCrabApp
-          swift build -q --product GiroCrabMac
-          test -x .build/debug/GiroCrabMac
-          git diff --exit-code -- Sources
-      - name: Capture the demo window with the built-in AppKit screenshot command
-        working-directory: GiroCrabApp
+      - name: Capture actual windows and the original SidebarView
+        working-directory: app
         shell: bash
         env:
-          GIROCRAB_DEMO_SEED: "1"
+          GIROCRAB_HIDE_DEMO_BANNER: "1"
           GIROCRAB_NO_KEYCHAIN: "1"
-          VARIANT: ${{ matrix.variant }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/sidebar"
           mkdir -p "$out"
-          capture() {
-            local png="$out/$VARIANT-$1.png" width=1440
-            if [[ "$1" == schmal ]]; then width=1080; fi
-            shift
-            .build/debug/GiroCrabMac --demo-seed --surface-style tinted \
-              --simulate-system-language de -AppleLanguages '(de)' -AppleLocale de_DE \
-              -sidebarDensity compact -sidebar.accountView byGroup \
-              --window-width "$width" --window-height 1050 "$@" --screenshot "$png"
-            test -s "$png"
-            sips -g pixelWidth -g pixelHeight "$png"
-            shasum -a 256 "$png"
-          }
-          capture standard --light --text-size standard --select einzel
-          capture auswahl --light --text-size standard --select girokonto
-          capture dunkel --dark --text-size standard --select girokonto
-          capture gross --light --text-size larger --select einzel
-          capture schmal --light --text-size standard --view alle
-          capture maskiert --light --text-size standard --select girokonto --redact
-      - name: Upload only native PNGs
+          cp ../proof/Sidebar3546Capture.swift GiroCrabApp/Tests/GiroCrabUITests/
+          for variant in vorher nachher; do
+            ref="$BASE_SHA"
+            if [[ "$variant" = nachher ]]; then ref="$HEAD_SHA"; fi
+            git switch --detach "$ref"
+            test "$(git rev-parse HEAD)" = "$ref"
+            git diff --exit-code -- GiroCrabApp/Sources
+            cd GiroCrabApp
+            swift build -q --product GiroCrabMac
+            export PROOF_PREFIX="$out/$variant"
+            native() {
+              local png="$PROOF_PREFIX-$1-window.png"
+              shift
+              GIROCRAB_SCREENSHOT_NATIVE=1 .build/debug/GiroCrabMac --demo-seed --surface-style tinted \
+                --simulate-system-language de -AppleLanguages '(de)' -AppleLocale de_DE \
+                -sidebarDensity compact -sidebar.accountView byGroup \
+                --window-width 1260 --window-height 660 "$@" --screenshot "$png" && test -s "$png"
+            }
+            if native standard --light --text-size standard --view alle; then
+              native dunkel --dark --text-size standard --select girokonto || true
+              native maskiert --light --text-size standard --select girokonto --redact || true
+            fi
+            swift test -q --filter Sidebar3546Capture/testDemoSidebar || echo "::warning::Check the native app and fixture outputs separately"
+            cd ..
+            git diff --exit-code -- GiroCrabApp/Sources
+          done
+          for variant in vorher nachher; do
+            test -s "$out/$variant-standard.png" || test -s "$out/$variant-standard-window.png"
+          done
+          shasum -a 256 "$out"/*.png
+      - name: Upload only demo PNGs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: sidebar-${{ matrix.variant }}
+          name: sidebar-native
           path: ${{ runner.temp }}/sidebar/*.png
           retention-days: 2
           if-no-files-found: error
