@@ -1,0 +1,90 @@
+name: macOS · Auswahl und Kontraste 3567
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proof-macos-3567
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: github.repository == 'stallobits/GiroCrab' && github.actor == 'stallobits' && github.ref == 'refs/heads/proof/macos-3567-runner'
+    runs-on: macos-latest
+    timeout-minutes: 50
+    env:
+      BASE_SHA: '27ccffda4c27f1f0de18ff23364fd36858b9ad69'
+      HEAD_SHA: '15df69d425eeab932242a153492187555611f336'
+      GIROCRAB_HIDE_DEMO_BANNER: "1"
+      GIROCRAB_NO_KEYCHAIN: "1"
+    steps:
+      - name: Checkout the two verified revisions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 10
+          persist-credentials: false
+      - name: Check scope and build the unchanged demo core
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -version
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
+          git diff --exit-code "$BASE_SHA" "$HEAD_SHA" -- . ':!GiroCrabApp/Sources/GiroCrabUI/*.swift' ':!GiroCrabApp/Tests/GiroCrabUITests/*.swift' ':!DESIGN.md' ':!docs/BUCHUNGSLISTE_UI.md'
+          git switch --detach "$BASE_SHA"
+          rustup toolchain install
+          ./build-xcframework.sh --macos-only
+      - name: Capture the same demo selection on both builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/selection"
+          mkdir -p "$out"
+          for variant in vorher nachher; do
+            ref="$BASE_SHA"
+            if [[ "$variant" = nachher ]]; then ref="$HEAD_SHA"; fi
+            git switch --detach "$ref"
+            test "$(git rev-parse HEAD)" = "$ref"
+            git diff --exit-code -- GiroCrabApp/Sources
+            cd GiroCrabApp
+            swift build -q --product GiroCrabMac
+            capture() {
+              local png="$out/$variant-$1.png"
+              shift
+              GIROCRAB_SCREENSHOT_NATIVE=1 .build/debug/GiroCrabMac --demo-seed --view alle \
+                --simulate-system-language de -AppleLanguages '(de)' -AppleLocale de_DE \
+                -sidebarDensity compact -sidebar.accountView byGroup \
+                --window-width 1440 --window-height 900 "$@" --screenshot "$png"
+              test -s "$png"
+            }
+            capture hell --light -surfaceStyle tinted -headerStyle subdued --pick rewe
+            capture dunkel --dark -surfaceStyle tinted -headerStyle subdued --pick rewe
+            capture kompakt --light -surfaceStyle tinted -headerStyle subdued --pick rewe -bookingDensity compact
+            capture akzent --dark -surfaceStyle tinted -headerStyle accent --pick rewe
+            capture graphit --light -surfaceStyle neutral -headerStyle subdued --pick split --text-size larger
+            capture maskiert --light -surfaceStyle tinted -headerStyle subdued --pick rewe --redact
+            cd ..
+          done
+          shasum -a 256 "$out"/*.png
+      - name: Upload only demo PNGs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macos-selection-3567
+          path: ${{ runner.temp }}/selection/*.png
+          retention-days: 2
+          if-no-files-found: warn
+      - name: Selected colours, sidebar focus, amounts and layout
+        working-directory: GiroCrabApp
+        run: swift test -q --filter 'RowTextTests|SidebarFocusTests|AllAccountsRootTests|BookingDensityTests|SidebarDensityTests|ThemeContrastTests|ReadableColorTests'
+      - name: Preflight checks for the Swift changes
+        run: |
+          cargo fmt --all -- --check
+          for n in lint-no-obfuscation lint-vault-access lint-fonts lint-report-dialogs lint-appmodel-internals lint-ios-compat lint-test-defaults; do
+            bash "scripts/$n.sh"
+          done
+          python3 scripts/xcstrings.py check
