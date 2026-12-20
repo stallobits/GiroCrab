@@ -1,5 +1,6 @@
 name: macOS sidebar screenshots 3546
 on:
+  workflow_dispatch:
   push:
     branches: [proof/macos-3546-runner]
 
@@ -8,7 +9,7 @@ permissions:
 
 jobs:
   screenshots:
-    if: github.repository == 'stallobits/GiroCrab' && github.actor == 'stallobits'
+    if: github.repository == 'stallobits/GiroCrab' && github.actor == 'stallobits' && github.ref == 'refs/heads/proof/macos-3546-runner'
     runs-on: macos-latest
     timeout-minutes: 55
     strategy:
