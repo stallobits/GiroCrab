@@ -32,10 +32,10 @@ jobs:
           sw_vers
           xcodebuild -version
           test "$(git rev-parse HEAD)" = "$BASE_SHA"
-          git fetch --depth=3 --no-tags --no-recurse-submodules https://github.com/stallobits/GiroCrab.git 789bd6fdef0e2cee1cb412e7c490f4d13a665d61
-          test "$(git rev-parse FETCH_HEAD)" = "789bd6fdef0e2cee1cb412e7c490f4d13a665d61"
-          git merge-base --is-ancestor "$BASE_SHA" 789bd6fdef0e2cee1cb412e7c490f4d13a665d61
-          git diff --exit-code "$BASE_SHA" 789bd6fdef0e2cee1cb412e7c490f4d13a665d61 -- . ':!GiroCrabApp/Sources/GiroCrabUI/PlannedPaymentsView.swift' ':!GiroCrabApp/Sources/GiroCrabUI/DirectDebitsView.swift' ':!GiroCrabApp/Tests/GiroCrabUITests/DirectDebitTests.swift'
+          git fetch --depth=3 --no-tags --no-recurse-submodules https://github.com/stallobits/GiroCrab.git 0cd2bf89ec78569dc16ea00a22990deb6346cd90
+          test "$(git rev-parse FETCH_HEAD)" = "0cd2bf89ec78569dc16ea00a22990deb6346cd90"
+          git merge-base --is-ancestor "$BASE_SHA" 0cd2bf89ec78569dc16ea00a22990deb6346cd90
+          git diff --exit-code "$BASE_SHA" 0cd2bf89ec78569dc16ea00a22990deb6346cd90 -- . ':!GiroCrabApp/Sources/GiroCrabUI/PlannedPaymentsView.swift' ':!GiroCrabApp/Sources/GiroCrabUI/DirectDebitsView.swift' ':!GiroCrabApp/Tests/GiroCrabUITests/DirectDebitTests.swift' ':!DESIGN.md'
           git fetch --depth=3 --no-tags --no-recurse-submodules https://github.com/stallobits/GiroCrab.git 69b9ffafcc58a6b2a2670727ebe0ae89b117de3f
           test "$(git rev-parse FETCH_HEAD)" = "69b9ffafcc58a6b2a2670727ebe0ae89b117de3f"
           git merge-base --is-ancestor "$BASE_SHA" 69b9ffafcc58a6b2a2670727ebe0ae89b117de3f
@@ -58,7 +58,7 @@ jobs:
           mkdir -p "$out"
           for variant in vorher nachher; do
             if [[ "$variant" = nachher ]]; then
-              git restore --source=789bd6fdef0e2cee1cb412e7c490f4d13a665d61 --worktree -- GiroCrabApp/Sources/GiroCrabUI/PlannedPaymentsView.swift GiroCrabApp/Sources/GiroCrabUI/DirectDebitsView.swift GiroCrabApp/Tests/GiroCrabUITests/DirectDebitTests.swift
+              git restore --source=0cd2bf89ec78569dc16ea00a22990deb6346cd90 --worktree -- GiroCrabApp/Sources/GiroCrabUI/PlannedPaymentsView.swift GiroCrabApp/Sources/GiroCrabUI/DirectDebitsView.swift GiroCrabApp/Tests/GiroCrabUITests/DirectDebitTests.swift DESIGN.md
               git restore --source=69b9ffafcc58a6b2a2670727ebe0ae89b117de3f --worktree -- GiroCrabApp/Sources/GiroCrabUI/SubscriptionRow.swift GiroCrabApp/Tests/GiroCrabUITests/SubscriptionsTests.swift docs/ABOS_UI.md
               git restore --source=da4f1fd43f7e0aa319ad2f7699ff43ca122299b1 --worktree -- GiroCrabApp/Sources/GiroCrabUI/DepotPositionsTable.swift GiroCrabApp/Sources/GiroCrabUI/PositionCard.swift GiroCrabApp/Sources/GiroCrabUI/TangibleAssetsUI.swift GiroCrabApp/Tests/GiroCrabUITests/PositionInkTests.swift docs/DEPOT_UND_VERMOEGEN_UI.md
               git restore --source=090d999851ac56a525e2d331ec56598ef9446255 --worktree -- GiroCrabApp/Sources/GiroCrabUI/DocumentsUI.swift GiroCrabApp/Tests/GiroCrabUITests/InspectorLayoutTests.swift docs/INSPEKTOR_UI.md
@@ -150,9 +150,10 @@ jobs:
         run: |
           set -euo pipefail
           git diff --exit-code -- GiroCrabApp/Sources/GiroCrabUI/AppModel.swift
-          git show 789bd6fdef0e2cee1cb412e7c490f4d13a665d61:GiroCrabApp/Sources/GiroCrabUI/PlannedPaymentsView.swift | cmp - GiroCrabApp/Sources/GiroCrabUI/PlannedPaymentsView.swift
-          git show 789bd6fdef0e2cee1cb412e7c490f4d13a665d61:GiroCrabApp/Sources/GiroCrabUI/DirectDebitsView.swift | cmp - GiroCrabApp/Sources/GiroCrabUI/DirectDebitsView.swift
-          git show 789bd6fdef0e2cee1cb412e7c490f4d13a665d61:GiroCrabApp/Tests/GiroCrabUITests/DirectDebitTests.swift | cmp - GiroCrabApp/Tests/GiroCrabUITests/DirectDebitTests.swift
+          git show 0cd2bf89ec78569dc16ea00a22990deb6346cd90:GiroCrabApp/Sources/GiroCrabUI/PlannedPaymentsView.swift | cmp - GiroCrabApp/Sources/GiroCrabUI/PlannedPaymentsView.swift
+          git show 0cd2bf89ec78569dc16ea00a22990deb6346cd90:GiroCrabApp/Sources/GiroCrabUI/DirectDebitsView.swift | cmp - GiroCrabApp/Sources/GiroCrabUI/DirectDebitsView.swift
+          git show 0cd2bf89ec78569dc16ea00a22990deb6346cd90:GiroCrabApp/Tests/GiroCrabUITests/DirectDebitTests.swift | cmp - GiroCrabApp/Tests/GiroCrabUITests/DirectDebitTests.swift
+          git show 0cd2bf89ec78569dc16ea00a22990deb6346cd90:DESIGN.md | cmp - DESIGN.md
           git show 69b9ffafcc58a6b2a2670727ebe0ae89b117de3f:GiroCrabApp/Sources/GiroCrabUI/SubscriptionRow.swift | cmp - GiroCrabApp/Sources/GiroCrabUI/SubscriptionRow.swift
           git show 69b9ffafcc58a6b2a2670727ebe0ae89b117de3f:GiroCrabApp/Tests/GiroCrabUITests/SubscriptionsTests.swift | cmp - GiroCrabApp/Tests/GiroCrabUITests/SubscriptionsTests.swift
           git show 69b9ffafcc58a6b2a2670727ebe0ae89b117de3f:docs/ABOS_UI.md | cmp - docs/ABOS_UI.md
