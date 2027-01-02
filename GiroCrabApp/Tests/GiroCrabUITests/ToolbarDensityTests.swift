@@ -28,6 +28,35 @@ final class ToolbarDensityTests: XCTestCase {
         XCTAssertLessThanOrEqual(narrow.rightEdge, 640)
     }
 
+    /// The main column alone can shrink to 560 pt. Let AppKit reserve the window buttons' actual width.
+    func testActionsFitAtMinimumWindowWidthWithoutSidebar() throws {
+        let model = AppModel(options: LaunchOptions(arguments: ["--demo-seed"], environment: [:]))
+        model.sidebarSelection = .allAccounts
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 480),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.toolbar = NSToolbar()
+        window.toolbarStyle = .unifiedCompact
+        window.titleVisibility = .hidden
+        let geometry = MacToolbarGeometry()
+        let accessory = MacTitlebarAccessory(showsToolbar: true, height: 38, geometry: geometry) {
+            MacWindowToolbar(columns: .constant(.detailOnly), geometry: geometry)
+        }
+        let host = NSHostingView(rootView: accessory.environment(model).defaultAppStorage(AppDefaults.store))
+        host.sizingOptions = []
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        let bar = try XCTUnwrap(window.titlebarAccessoryViewControllers.first { $0 is ToolbarAccessoryController }?.view)
+        let views = all(bar)
+        XCTAssertTrue(views.contains { $0.toolTip == String(localized: "Weitere Aktionen") })
+        XCTAssertTrue(views.contains { $0.toolTip == String(localized: "Suchen") || ($0 as? NSTextField)?.isEditable == true })
+        XCTAssertLessThanOrEqual(views.map { $0.convert($0.bounds, to: bar).maxX }.max() ?? 0, bar.bounds.width)
+    }
+
     /// The menu entries are built like any view: they find the model.
     func testMenuListsTheButtons() {
         let items = ToolbarOverflowItems(items: [.navigation, .transfer, .sync, .palette, .settings])
@@ -51,7 +80,6 @@ final class ToolbarDensityTests: XCTestCase {
             host.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         }
-        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
         func field() throws -> NSTextField {
             try XCTUnwrap(all(host).compactMap { $0 as? NSTextField }.first { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor })
         }
@@ -68,6 +96,8 @@ final class ToolbarDensityTests: XCTestCase {
         let editor = try XCTUnwrap(narrow.currentEditor(), "the field of the new density has no focus")
         XCTAssertEqual(editor.selectedRange, NSRange(location: 5, length: 0), "typing must not replace the query")
     }
+
+    private func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
 
     private func toolbar(width: CGFloat) -> (segmented: Int, buttons: Int, rightEdge: CGFloat) {
         host(MacWindowToolbar(columns: .constant(.all), geometry: MacToolbarGeometry()), size: NSSize(width: width, height: 40))
@@ -88,7 +118,6 @@ final class ToolbarDensityTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
-        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
         let views = all(host).dropFirst()
         let help = views.filter { String(describing: type(of: $0)).contains("Adaptor<ToolbarHelpRegion>") }
         return (views.filter { $0 is NSSegmentedControl }.count, help.count,

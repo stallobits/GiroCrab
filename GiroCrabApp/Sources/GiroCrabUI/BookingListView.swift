@@ -3249,10 +3249,20 @@ private struct MacMainToolbar: View {
     }
 
     private func row(_ entries: [ToolbarLayout.Entry], _ density: ToolbarDensity) -> some View {
-        let overflow = density == .overflow ? entries.compactMap(\.item).filter(\.movesIntoOverflow) : []
-        let shown = density == .overflow
-            ? entries.filter { $0.item.map { !$0.movesIntoOverflow } ?? ($0.space == .flexible) }
-            : entries
+        let shown: [ToolbarLayout.Entry]
+        let overflow: [ToolbarLayout.Item]
+        switch density {
+        case .full, .compactPickers:
+            shown = entries
+            overflow = []
+        case .overflow:
+            shown = entries.filter { $0.item.map { !$0.movesIntoOverflow } ?? ($0.space == .flexible) }
+            overflow = entries.compactMap(\.item).filter(\.movesIntoOverflow)
+        case .minimal:
+            // With the sidebar hidden even the pop-up menus can exceed the remaining title-bar width.
+            shown = entries.filter { $0.item == .search }
+            overflow = entries.compactMap(\.item).filter { $0 != .search }
+        }
         return HStack(spacing: 6) {
             ToolbarRowLayout(entries: shown) {
                 ForEach(shown) { entry in
@@ -3283,10 +3293,10 @@ private struct MacMainToolbar: View {
 }
 
 /// How far the toolbar steps back where its line is too narrow.
-private enum ToolbarDensity: CaseIterable { case full, compactPickers, overflow }
+private enum ToolbarDensity: CaseIterable { case full, compactPickers, overflow, minimal }
 
 private extension ToolbarLayout.Item {
-    /// Switches and search stay in the line; buttons can live in a menu.
+    /// Keep switches beside search until the last density.
     var movesIntoOverflow: Bool { ![.search, .scope, .viewTabs, .direction].contains(self) }
 }
 
