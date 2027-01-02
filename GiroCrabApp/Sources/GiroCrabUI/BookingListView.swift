@@ -3249,20 +3249,7 @@ private struct MacMainToolbar: View {
     }
 
     private func row(_ entries: [ToolbarLayout.Entry], _ density: ToolbarDensity) -> some View {
-        let shown: [ToolbarLayout.Entry]
-        let overflow: [ToolbarLayout.Item]
-        switch density {
-        case .full, .compactPickers:
-            shown = entries
-            overflow = []
-        case .overflow:
-            shown = entries.filter { $0.item.map { !$0.movesIntoOverflow } ?? ($0.space == .flexible) }
-            overflow = entries.compactMap(\.item).filter(\.movesIntoOverflow)
-        case .minimal:
-            // With the sidebar hidden even the pop-up menus can exceed the remaining title-bar width.
-            shown = entries.filter { $0.item == .search }
-            overflow = entries.compactMap(\.item).filter { $0 != .search }
-        }
+        let (shown, overflow) = density.split(entries)
         return HStack(spacing: 6) {
             ToolbarRowLayout(entries: shown) {
                 ForEach(shown) { entry in
@@ -3293,7 +3280,22 @@ private struct MacMainToolbar: View {
 }
 
 /// How far the toolbar steps back where its line is too narrow.
-private enum ToolbarDensity: CaseIterable { case full, compactPickers, overflow, minimal }
+enum ToolbarDensity: CaseIterable {
+    case full, compactPickers, overflow, minimal
+
+    func split(_ entries: [ToolbarLayout.Entry]) -> (shown: [ToolbarLayout.Entry], overflow: [ToolbarLayout.Item]) {
+        switch self {
+        case .full, .compactPickers:
+            return (entries, [])
+        case .overflow:
+            let shown = entries.filter { $0.item.map { !$0.movesIntoOverflow } ?? ($0.space == .flexible) }
+            return (shown, entries.compactMap(\.item).filter(\.movesIntoOverflow))
+        case .minimal:
+            // With the sidebar hidden even the pop-up menus can exceed the remaining title-bar width.
+            return (entries.filter { $0.item == .search }, entries.compactMap(\.item).filter { $0 != .search })
+        }
+    }
+}
 
 private extension ToolbarLayout.Item {
     /// Keep switches beside search until the last density.

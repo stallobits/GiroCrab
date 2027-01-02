@@ -57,6 +57,13 @@ final class ToolbarDensityTests: XCTestCase {
         XCTAssertLessThanOrEqual(views.map { $0.convert($0.bounds, to: bar).maxX }.max() ?? 0, bar.bounds.width)
     }
 
+    func testMinimumWidthKeepsSearchAndMovesBothFiltersIntoTheMenu() {
+        let entries: [ToolbarLayout.Entry] = [.init(.scope), .init(.flexible), .init(.direction), .init(.sync), .init(.search)]
+        let row = ToolbarDensity.minimal.split(entries)
+        XCTAssertEqual(row.shown.map(\.item), [.search])
+        XCTAssertEqual(row.overflow, [.scope, .direction, .sync])
+    }
+
     /// The menu entries are built like any view: they find the model.
     func testMenuListsTheButtons() {
         let items = ToolbarOverflowItems(items: [.navigation, .transfer, .sync, .palette, .settings])
